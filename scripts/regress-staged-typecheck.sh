@@ -119,5 +119,30 @@ grep -qx '// staged' "$work/committed" || fail "staged half missing"
 check_tmp
 echo "ok - safe deletion with partially staged file"
 
+# Positive: a staged file whose name has a double quote and a space is
+# formatted in the index, while unstaged and untracked work stays local.
+quoted='src/say "hi" there.ts'
+printf 'export const hi   =   "hi"\n' >"$quoted"
+git add -- "$quoted"
+printf '// unstaged\n' >>src/schemas.ts
+printf 'untracked\n' >notes.txt
+accept "add quoted filename"
+[ "$(git show "HEAD:$quoted")" = 'export const hi = "hi";' ] || fail "formatting missing from the index"
+[ "$(tail -n 1 src/schemas.ts)" = "// unstaged" ] || fail "unstaged edit lost"
+! git show HEAD:src/schemas.ts | grep -qx '// unstaged' || fail "unstaged edit committed"
+[ -f notes.txt ] && ! git cat-file -e HEAD:notes.txt 2>/dev/null || fail "untracked file not left local"
+echo "ok - quoted filename formatted in the index, local work kept"
+reset
+
+# Negative: oxlint sees the same filename and fails on a warning.
+printf 'debugger;\n' >>"$quoted"
+git add -- "$quoted"
+before=$(state .)
+if commit "lint quoted filename"; then cat "$work/out"; fail "lint warning accepted"; fi
+grep -qF 'eslint(no-debugger)' "$work/out" || { cat "$work/out"; fail "oxlint did not report the warning"; }
+[ "$(state .)" = "$before" ] || fail "lint failure changed index or worktree"
+echo "ok - rejected: lint warning in quoted filename"
+reset
+
 [ "$(state "$src")" = "$src_before" ] || fail "source checkout changed"
 echo "ok - source checkout unchanged"
