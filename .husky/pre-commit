@@ -1,2 +1,10 @@
-bunx lint-staged
+# lint-staged reads its config before it hides unstaged work.
+dir=$(mktemp -d node_modules/.lint-staged-config.XXXXXX)
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+config="$dir/lint-staged.config.mjs"
+git cat-file blob :lint-staged.config.mjs >"$config"
+bunx lint-staged --config "$config"
 bun scripts/typecheck-staged.mjs

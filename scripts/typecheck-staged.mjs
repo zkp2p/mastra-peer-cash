@@ -5,8 +5,9 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { affectsTypecheck } from "../lint-staged.config.mjs";
+import { basename, dirname, join } from "node:path";
+
+const TYPED = /\.(?:[cm]?ts|tsx)$/;
 
 const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim();
 
@@ -19,7 +20,7 @@ const git = (...args) => {
 // --no-renames reports a rename as a deletion plus an addition.
 const changed = git("diff", "--cached", "--name-only", "--no-renames", "-z")
   .split("\0")
-  .filter(affectsTypecheck);
+  .filter((file) => TYPED.test(file) || basename(file) === "tsconfig.json");
 if (changed.length === 0) process.exit(0);
 
 // Worktree-local cache. tsc reads and writes a private copy inside the snapshot;

@@ -51,7 +51,10 @@ expect_rejected() {
 }
 missing_client="error TS2307: Cannot find module './client.js'"
 
-# Positive: a normal source edit commits; the second run gives warm timing.
+# Positive: source edits commit despite an unfinished unstaged config.
+cp lint-staged.config.mjs "$work/config"
+printf '\nexport const draft = {\n' >>lint-staged.config.mjs
+cp lint-staged.config.mjs "$work/unstaged-config"
 for run in cold warm; do
   printf '// %s\n' "$run" >>src/schemas.ts
   git add src/schemas.ts
@@ -59,6 +62,9 @@ for run in cold warm; do
   accept "normal edit ($run)"
   echo "ok - normal source commit ($run) in $((($(date +%s%N) - start) / 1000000)) ms"
 done
+cmp -s lint-staged.config.mjs "$work/unstaged-config" || fail "unstaged config was changed"
+git show HEAD:lint-staged.config.mjs | cmp -s - "$work/config" || fail "unstaged config was committed"
+cp "$work/config" lint-staged.config.mjs
 grep -q "Typechecking the staged tree" "$work/out" || fail "staged typecheck did not run"
 [ -f node_modules/.cache/tsc/staged-v1.tsbuildinfo ] || fail "buildInfo cache not persisted"
 ! compgen -G "node_modules/.cache/tsc/*.tmp" >/dev/null || fail "buildInfo temp file left behind"
